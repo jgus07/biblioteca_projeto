@@ -24,7 +24,7 @@
     <nav class="navbar navbar-expand-lg bg-primary navbar-dark shadow">
         <div class="container">
 
-            <a class="navbar-brand" href="index.html">
+            <a class="navbar-brand" href="{% url 'index_dashboard' %}">
                 <i class="bi bi-book-half"></i>
                 Biblioteca Escolar
             </a>
@@ -491,7 +491,9 @@
     <!-- Bootstrap -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Script -->
-    <script src="{% static 'js/emprestimo.js' %}"></script>
+    {% include 'partials/rotas.html' %}
+<script src="{% static 'js/api.js' %}"></script>
+<script src="{% static 'js/emprestimo.js' %}"></script>
 </body>
 
 </html>

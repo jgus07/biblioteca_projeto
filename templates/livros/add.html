@@ -76,7 +76,7 @@
 
 
                 <a
-                    href="{% url 'login_usuarios' %}"
+                    href="{% url 'login_usuarios' %}" onclick="sair(); return false;"
                     class="btn btn-outline-light btn-sm">
 
                     <i class="bi bi-box-arrow-right"></i>
@@ -480,7 +480,9 @@
     </main>
 
 
-    <script src="{% static 'js/add.js' %}"></script>
+    {% include 'partials/rotas.html' %}
+<script src="{% static 'js/api.js' %}"></script>
+<script src="{% static 'js/add.js' %}"></script>
 
 </body>
 

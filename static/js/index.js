@@ -1,196 +1,167 @@
-// ===============================
-// VERIFICA SE O USUÁRIO ESTÁ LOGADO
-// ===============================
-
-document.addEventListener("DOMContentLoaded", () => {
-
-    verificarLogin();
-
-    carregarUsuario();
+document.addEventListener("DOMContentLoaded", function () {
 
     atualizarDashboard();
+
+    carregarUltimosLivros();
+
+    const campo = document.getElementById("pesquisa");
+
+    let espera = null;
+
+    campo.addEventListener("input", function () {
+
+        clearTimeout(espera);
+
+        espera = setTimeout(pesquisarLivro, 300);
+
+    });
+
+    campo.addEventListener("keydown", function (e) {
+
+        if (e.key === "Enter") {
+
+            clearTimeout(espera);
+
+            pesquisarLivro();
+
+        }
+
+    });
 
 });
 
 
-// ===============================
-// VERIFICA LOGIN
-// ===============================
+async function atualizarDashboard() {
 
-function verificarLogin(){
+    try {
 
-    if(localStorage.getItem("logado") !== "true"){
+        const dados = await API.dashboard();
 
-        window.location.href = "{% url 'login_usuarios' %}";
+        document.getElementById("totalLivros").textContent = dados.total_livros;
 
-    }
+        document.getElementById("livrosDisponiveis").textContent = dados.disponiveis;
 
-}
+        document.getElementById("livrosEmprestados").textContent = dados.emprestados;
 
+    } catch (erro) {
 
-// ===============================
-// CARREGA O NOME DO USUÁRIO
-// ===============================
-
-function carregarUsuario(){
-
-    const usuario =
-        JSON.parse(localStorage.getItem("usuario"));
-
-    if(usuario){
-
-        document.getElementById("nomeUsuario").textContent =
-            usuario.nome;
+        console.error(erro);
 
     }
 
 }
 
 
-// ===============================
-// DASHBOARD
-// ===============================
+function tituloTabela(texto) {
 
-function atualizarDashboard(){
+    const titulo = document.querySelector(".card-header h5");
 
-    const livros =
-        JSON.parse(localStorage.getItem("livros")) || [];
+    if (titulo) {
 
+        titulo.innerHTML = '<i class="bi bi-clock-history"></i> ' + esc(texto);
 
-    document.getElementById("totalLivros").textContent =
-        livros.length;
-
-
-    document.getElementById("livrosDisponiveis").textContent =
-        livros.filter(
-            l => l.status === "Disponível"
-        ).length;
-
-
-    document.getElementById("livrosEmprestados").textContent =
-        livros.filter(
-            l => l.status === "Emprestado"
-        ).length;
+    }
 
 }
 
+function desenharLivros(livros) {
 
-// ===============================
-// PESQUISAR
-// ===============================
+    const corpo = document.getElementById("tabelaLivros");
 
-function pesquisarLivro(){
+    if (livros.length === 0) {
 
-    const pesquisa =
-        document
-        .getElementById("pesquisa")
-        .value
-        .toLowerCase();
+        corpo.innerHTML =
+            '<tr><td colspan="3" class="text-center text-body-secondary py-4">' +
+            'Nenhum livro encontrado.</td></tr>';
 
+        return;
 
-    const livros =
-        JSON.parse(localStorage.getItem("livros")) || [];
+    }
 
+    corpo.innerHTML = livros.map(function (l) {
 
-    const resultado =
-        livros.filter(livro =>
+        const disponivel = l.quantidade_disponivel > 0;
 
-            livro.titulo
-                .toLowerCase()
-                .includes(pesquisa)
+        return '<tr>' +
+            '<td>' + esc(l.titulo) + '</td>' +
+            '<td>' + esc(l.autor) + '</td>' +
+            '<td><span class="badge ' +
+            (disponivel ? "bg-success" : "bg-warning text-dark") + '">' +
+            (disponivel ? "Disponível" : "Emprestado") +
+            ' (' + l.quantidade_disponivel + '/' + l.quantidade + ')' +
+            '</span></td></tr>';
 
-        );
-
-
-    console.log(resultado);
-
-
-    alert(
-        "Pesquisa simulada.\n\n" +
-        "Foram encontrados " +
-        resultado.length +
-        " livro(s)."
-    );
+    }).join("");
 
 }
 
+async function carregarUltimosLivros() {
 
-// ===============================
-// BOTÕES
-// ===============================
+    try {
 
-function verLivros(){
+        const dados = await API.livros("", 5);
 
-    window.location.href = "{% url 'consultar_livros' %}";
+        tituloTabela("Últimos Livros");
 
-}
+        desenharLivros(dados.livros);
 
+    } catch (erro) {
 
-// ADICIONAR LIVRO
+        console.error(erro);
 
-function adicionarLivro(){
-
-    window.location.href = "{% url 'add_livros' %}";
+    }
 
 }
 
+async function pesquisarLivro() {
 
-// EMPRESTAR
+    const termo = document.getElementById("pesquisa").value.trim();
 
-function emprestarLivro(){
+    if (!termo) {
 
-   window.location.href = "{% url 'emprestimo_emprestimos' %}";
+        carregarUltimosLivros();
 
-}
+        return;
 
+    }
 
-// STATUS
+    try {
 
-function statusLivro(){
+        const dados = await API.livros(termo, 10);
 
-    alert("Tela de status em desenvolvimento.");
+        tituloTabela("Resultados da pesquisa");
 
-}
+        desenharLivros(dados.livros);
 
+    } catch (erro) {
 
-// ===============================
-// TEMA
-// ===============================
-
-function alternarTema(){
-
-    const body = document.body;
-
-
-    if(
-        body.getAttribute("data-bs-theme") === "dark"
-    ){
-
-        body.setAttribute(
-            "data-bs-theme",
-            "light"
-        );
-
-    }else{
-
-        body.setAttribute(
-            "data-bs-theme",
-            "dark"
-        );
+        alert(erro.message);
 
     }
 
 }
 
 
-// ===============================
-// SAIR
-// ===============================
+function verLivros() {
 
-function sair(){
+    window.location.href = ROTAS.consultarLivros;
 
-    localStorage.removeItem("logado");
+}
 
-    window.location.href = "{% url 'login_usuarios' %}";
+function adicionarLivro() {
+
+    window.location.href = ROTAS.addLivro;
+
+}
+
+function emprestarLivro() {
+
+    window.location.href = ROTAS.emprestimos;
+
+}
+
+function statusLivro() {
+
+    window.location.href = ROTAS.emprestimos + "#devolucoes";
 
 }
