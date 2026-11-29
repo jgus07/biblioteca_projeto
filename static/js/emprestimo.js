@@ -1,121 +1,12 @@
-// -----------------------------------------
-// CONFIGURAÇÕES
-
-const LIMITE_PADRAO = 3; // livros por usuário, se não houver limite próprio
-const PRAZO_DIAS = 7; // prazo de cada empréstimo / renovação
+const PRAZO_DIAS = 7;
 const MAX_RENOVACOES = 2;
-
-const ST_AGUARDANDO = "Aguardando";
 const ST_RETIRADA = "Disponível para retirada";
-
-
-// -----------------------------------------
-// ESTADO DA TELA
 
 let usuarioAtual = null;
 let livroAtual = null;
 let obrasSelecionadas = [];
-
-
-// =========================================
-// LOCALSTORAGE
-
-function obterDados(chave) {
-
- try {
-
- const dados = JSON.parse(localStorage.getItem(chave));
-
- return Array.isArray(dados) ? dados : [];
-
- } catch (erro) {
-
- return [];
-
- }
-
-}
-
-function salvarDados(chave, dados) {
-
- localStorage.setItem(chave, JSON.stringify(dados));
-
-}
-
-
-// =========================================
-// LOGIN / TEMA
-
-function verificarLogin() {
-
- if (localStorage.getItem("logado") !== "true") {
-
- window.location.href = "login.html";
-
- return false;
-
- }
-
- return true;
-
-}
-
-function carregarUsuarioLogado() {
-
- let conta = null;
-
- try {
-
- conta = JSON.parse(localStorage.getItem("usuario"));
-
- } catch (erro) {
-
- conta = null;
-
- }
-
- if (conta && conta.nome && campo("nomeUsuario")) {
-
- campo("nomeUsuario").textContent = conta.nome;
-
- }
-
-}
-
-function sair() {
-
- // Remove só a sessão. A conta ("usuario") precisa continuar salva.
- localStorage.removeItem("logado");
-
- window.location.href = "login.html";
-
-}
-
-function aplicarTema() {
-
- const tema = localStorage.getItem("tema");
-
- if (tema) {
-
- document.body.setAttribute("data-bs-theme", tema);
-
- }
-
-}
-
-function alternarTema() {
-
- const body = document.body;
-
- const novo = body.getAttribute("data-bs-theme") === "dark"
- ? "light"
- : "dark";
-
- body.setAttribute("data-bs-theme", novo);
-
- localStorage.setItem("tema", novo);
-
-}
+let emprestimosAbertos = [];
+let reservasAtivas = [];
 
 
 // =========================================
@@ -123,161 +14,95 @@ function alternarTema() {
 
 function campo(id) {
 
- return document.getElementById(id);
+    return document.getElementById(id);
 
 }
 
 function valor(id) {
 
- return campo(id)?.value.trim() || "";
+    return campo(id)?.value.trim() || "";
 
 }
 
 function preencher(id, conteudo) {
 
- if (campo(id)) {
+    if (campo(id)) {
 
- campo(id).value = conteudo ?? "";
+        campo(id).value = conteudo ?? "";
 
- }
+    }
 
 }
 
 function normalizar(texto) {
 
- return String(texto ?? "").trim().toLowerCase();
+    return String(texto ?? "").trim().toLowerCase();
 
 }
-
-// Evita que texto digitado vire HTML
-function esc(texto) {
-
- return String(texto ?? "").replace(/[&<>"']/g, function (c) {
-
- return {
- "&": "&amp;",
- "<": "&lt;",
- ">": "&gt;",
- '"': "&quot;",
- "'": "&#39;"
- }[c];
-
- });
-
-}
-
-// Procura por código exato (campos exatos) ou por texto parcial.
-// Retorna { item } se achou um, { varios } se achou mais de um, {} se nada.
-function localizar(lista, termo, camposExatos, camposTexto) {
-
- const t = normalizar(termo);
-
- const exato = lista.find(function (x) {
-
- return camposExatos.some(function (c) {
-
- return normalizar(x[c]) === t;
-
- });
-
- });
-
- if (exato) return { item: exato };
-
- const parciais = lista.filter(function (x) {
-
- return camposTexto.some(function (c) {
-
- return normalizar(x[c]).includes(t);
-
- });
-
- });
-
- if (parciais.length === 1) return { item: parciais[0] };
-
- if (parciais.length > 1) return { varios: parciais };
-
- return {};
-
-}
-
-function descreverVarios(lista, campoCodigo, campoNome) {
-
- const nomes = lista.slice(0, 5).map(function (x) {
-
- return x[campoNome] + " (" + x[campoCodigo] + ")";
-
- });
-
- return "Vários resultados: " + nomes.join(", ") +
- (lista.length > 5 ? "..." : "") +
- ". Digite o código para escolher um.";
-
-}
-
-function proximoCodigo(prefixo, lista) {
-
- const maior = lista.reduce(function (m, x) {
-
- const n = parseInt(String(x.codigo || "").replace(/\D/g, ""), 10);
-
- return n > m ? n : m;
-
- }, 0);
-
- return prefixo + String(maior + 1).padStart(4, "0");
-
-}
-
-
-// -----------------------------------------
-// DATAS (guardadas como AAAA-MM-DD)
 
 function paraISO(data) {
 
- const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
 
- const dia = String(data.getDate()).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
 
- return data.getFullYear() + "-" + mes + "-" + dia;
-
-}
-
-function hojeISO() {
-
- return paraISO(new Date());
+    return data.getFullYear() + "-" + mes + "-" + dia;
 
 }
 
 function somarDias(iso, dias) {
 
- const data = new Date(iso + "T00:00:00");
+    const data = new Date(iso + "T00:00:00");
 
- data.setDate(data.getDate() + dias);
+    data.setDate(data.getDate() + dias);
 
- return paraISO(data);
+    return paraISO(data);
 
 }
 
 function formatarData(iso) {
 
- if (!iso) return "—";
+    if (!iso) return "—";
 
- const partes = iso.split("-");
+    const partes = iso.split("-");
 
- return partes[2] + "/" + partes[1] + "/" + partes[0];
+    return partes[2] + "/" + partes[1] + "/" + partes[0];
 
 }
 
-// Positivo = dias de atraso. Zero = vence hoje. Negativo = no prazo.
-function diasDeAtraso(previstaISO) {
+function descreverVarios(lista, campoCodigo, campoNome) {
 
- const hoje = new Date(hojeISO() + "T00:00:00");
+    const nomes = lista.slice(0, 5).map(function (x) {
 
- const prevista = new Date(previstaISO + "T00:00:00");
+        return x[campoNome] + " (" + x[campoCodigo] + ")";
 
- return Math.round((hoje - prevista) / 86400000);
+    });
+
+    return "Vários resultados: " + nomes.join(", ") +
+        (lista.length > 5 ? "..." : "") +
+        ". Digite o código para escolher um.";
+
+}
+
+function escolherUnico(lista, campoCodigo, campoNome, naoEncontrado) {
+
+    if (lista.length === 0) {
+
+        avisar(naoEncontrado, "danger");
+
+        return null;
+
+    }
+
+    if (lista.length > 1) {
+
+        avisar(descreverVarios(lista, campoCodigo, campoNome), "warning");
+
+        return null;
+
+    }
+
+    return lista[0];
 
 }
 
@@ -287,301 +112,79 @@ function diasDeAtraso(previstaISO) {
 
 function avisar(mensagem, tipo) {
 
- tipo = tipo || "success";
+    tipo = tipo || "success";
 
- const el = document.createElement("div");
+    const el = document.createElement("div");
 
- el.className = "toast align-items-center border-0 text-bg-" + tipo;
+    el.className = "toast align-items-center border-0 text-bg-" + tipo;
 
- el.setAttribute("role", "alert");
+    el.setAttribute("role", "alert");
 
- el.innerHTML =
- '<div class="d-flex">' +
- '<div class="toast-body" style="white-space:pre-line"></div>' +
- '<button type="button" class="btn-close' +
- (tipo === "warning" ? "" : " btn-close-white") +
- ' me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>' +
- '</div>';
+    el.innerHTML =
+        '<div class="d-flex">' +
+        '<div class="toast-body" style="white-space:pre-line"></div>' +
+        '<button type="button" class="btn-close' +
+        (tipo === "warning" ? "" : " btn-close-white") +
+        ' me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>' +
+        '</div>';
 
- el.querySelector(".toast-body").textContent = mensagem;
+    el.querySelector(".toast-body").textContent = mensagem;
 
- campo("toasts").appendChild(el);
+    campo("toasts").appendChild(el);
 
- el.addEventListener("hidden.bs.toast", function () {
+    el.addEventListener("hidden.bs.toast", function () {
 
- el.remove();
+        el.remove();
 
- });
+    });
 
- new bootstrap.Toast(el, {
- delay: tipo === "danger" ? 6000 : 4000
- }).show();
+    new bootstrap.Toast(el, {
+        delay: tipo === "danger" ? 6000 : 4000
+    }).show();
 
 }
 
-// Retorna uma Promise: true se a pessoa confirmou
 function confirmar(titulo, mensagem, textoBotao, classeBotao) {
 
- return new Promise(function (resolve) {
+    return new Promise(function (resolve) {
 
- const modalEl = campo("modalConfirmar");
+        const modalEl = campo("modalConfirmar");
 
- const botao = campo("btnConfirmarModal");
+        const botao = campo("btnConfirmarModal");
 
- campo("modalConfirmarTitulo").textContent = titulo;
+        campo("modalConfirmarTitulo").textContent = titulo;
 
- campo("modalConfirmarTexto").textContent = mensagem;
+        campo("modalConfirmarTexto").textContent = mensagem;
 
- botao.textContent = textoBotao || "Confirmar";
+        botao.textContent = textoBotao || "Confirmar";
 
- botao.className = "btn " + (classeBotao || "btn-primary");
+        botao.className = "btn " + (classeBotao || "btn-primary");
 
- const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
 
- let confirmado = false;
+        let confirmado = false;
 
- function aoClicar() {
+        function aoClicar() {
 
- confirmado = true;
+            confirmado = true;
 
- modal.hide();
+            modal.hide();
 
- }
+        }
 
- botao.addEventListener("click", aoClicar, { once: true });
+        botao.addEventListener("click", aoClicar, { once: true });
 
- modalEl.addEventListener("hidden.bs.modal", function () {
+        modalEl.addEventListener("hidden.bs.modal", function () {
 
- botao.removeEventListener("click", aoClicar);
+            botao.removeEventListener("click", aoClicar);
 
- resolve(confirmado);
+            resolve(confirmado);
 
- }, { once: true });
+        }, { once: true });
 
- modal.show();
+        modal.show();
 
- });
-
-}
-
-
-// =========================================
-// REGRAS DE NEGÓCIO
-
-function totalExemplares(livro) {
-
- return Number(livro.quantidade) || 0;
-
-}
-
-function disponiveis(livro) {
-
- return Number(livro.quantidadeDisponivel ?? livro.quantidade) || 0;
-
-}
-
-function atualizarStatusLivro(livro) {
-
- // Mesmos valores usados pelo dashboard (index.js)
- livro.status = disponiveis(livro) > 0 ? "Disponível" : "Emprestado";
-
-}
-
-// Garante que livros criados antes desta versão tenham os campos novos
-function migrarLivros() {
-
- const livros = obterDados("livros");
-
- let mudou = false;
-
- livros.forEach(function (l) {
-
- if (!l.codigo) {
-
- l.codigo = proximoCodigo("L", livros);
-
- mudou = true;
-
- }
-
- if (typeof l.quantidade !== "number") {
-
- l.quantidade = Number(l.quantidade) || 1;
-
- mudou = true;
-
- }
-
- if (l.quantidadeDisponivel === undefined) {
-
- l.quantidadeDisponivel = l.quantidade;
-
- mudou = true;
-
- }
-
- const antes = l.status;
-
- atualizarStatusLivro(l);
-
- if (antes !== l.status) mudou = true;
-
- });
-
- if (mudou) salvarDados("livros", livros);
-
-}
-
-function usuarioBloqueado(usuario) {
-
- return usuario.bloqueado === true ||
- normalizar(usuario.status) === "bloqueado";
-
-}
-
-function limiteDoUsuario(usuario) {
-
- return Number(usuario.limiteEmprestimos) || LIMITE_PADRAO;
-
-}
-
-function emprestimosAbertos() {
-
- return obterDados("emprestimos").filter(function (e) {
-
- return e.status === "Emprestado";
-
- });
-
-}
-
-function emprestimosDoUsuario(codigoUsuario) {
-
- return emprestimosAbertos().filter(function (e) {
-
- return e.codigoUsuario === codigoUsuario;
-
- });
-
-}
-
-function titulosEmUso(codigoUsuario) {
-
- return emprestimosDoUsuario(codigoUsuario).reduce(function (t, e) {
-
- return t + e.quantidade;
-
- }, 0);
-
-}
-
-function atrasosDoUsuario(codigoUsuario) {
-
- return emprestimosDoUsuario(codigoUsuario).filter(function (e) {
-
- return diasDeAtraso(e.dataPrevista) > 0;
-
- }).length;
-
-}
-
-// Texto explicando por que o usuário não pode pegar livros (ou "" se pode)
-function usuarioImpedido(usuario) {
-
- if (usuarioBloqueado(usuario)) {
-
- return "Este usuário está bloqueado para empréstimos.";
-
- }
-
- const atrasos = atrasosDoUsuario(usuario.codigo);
-
- if (atrasos > 0) {
-
- return "Este usuário tem " + atrasos +
- " empréstimo(s) em atraso. Registre a devolução antes de emprestar.";
-
- }
-
- return "";
-
-}
-
-function reservasAtivas() {
-
- return obterDados("reservas").filter(function (r) {
-
- return r.status === ST_AGUARDANDO || r.status === ST_RETIRADA;
-
- });
-
-}
-
-// Exemplares que este usuário pode pegar agora
-// (desconta os que estão separados para a retirada de outras pessoas)
-function disponivelPara(livro, codigoUsuario) {
-
- const separados = obterDados("reservas").filter(function (r) {
-
- return r.status === ST_RETIRADA &&
- String(r.livroId) === String(livro.id) &&
- r.codigoUsuario !== codigoUsuario;
-
- }).length;
-
- return Math.max(0, disponiveis(livro) - separados);
-
-}
-
-// Quando sobra exemplar, libera a reserva mais antiga da fila
-function promoverReservas(livros, livroId) {
-
- const livro = livros.find(function (l) {
-
- return String(l.id) === String(livroId);
-
- });
-
- if (!livro) return [];
-
- const reservas = obterDados("reservas");
-
- const doLivro = reservas.filter(function (r) {
-
- return String(r.livroId) === String(livroId);
-
- });
-
- const separados = doLivro.filter(function (r) {
-
- return r.status === ST_RETIRADA;
-
- }).length;
-
- let livres = disponiveis(livro) - separados;
-
- const promovidas = [];
-
- doLivro
- .filter(function (r) { return r.status === ST_AGUARDANDO; })
- .sort(function (a, b) { return a.id - b.id; })
- .forEach(function (r) {
-
- if (livres > 0) {
-
- r.status = ST_RETIRADA;
-
- livres--;
-
- promovidas.push(r);
-
- }
-
- });
-
- if (promovidas.length) salvarDados("reservas", reservas);
-
- return promovidas;
+    });
 
 }
 
@@ -591,123 +194,112 @@ function promoverReservas(livros, livroId) {
 
 document.addEventListener("DOMContentLoaded", function () {
 
- if (!verificarLogin()) return;
+    preencherDatas();
 
- aplicarTema();
+    ligarEventos();
 
- carregarUsuarioLogado();
+    abrirAbaDoHash();
 
- migrarLivros();
+    atualizarListaObras();
 
- preencherDatas();
-
- ligarEventos();
-
- abrirAbaDoHash();
-
- renderTudo();
+    renderTudo();
 
 });
 
 function preencherDatas() {
 
- const hoje = hojeISO();
+    const hoje = paraISO(new Date());
 
- preencher("dataEmprestimo", formatarData(hoje));
+    preencher("dataEmprestimo", formatarData(hoje));
 
- preencher("dataDevolucao", formatarData(somarDias(hoje, PRAZO_DIAS)));
+    preencher("dataDevolucao", formatarData(somarDias(hoje, PRAZO_DIAS)));
 
 }
 
 function ligarEventos() {
 
- // Enter dispara a busca
- function aoEnter(id, funcao) {
+    function aoEnter(id, funcao) {
 
- campo(id).addEventListener("keydown", function (e) {
+        campo(id).addEventListener("keydown", function (e) {
 
- if (e.key === "Enter") {
+            if (e.key === "Enter") {
 
- e.preventDefault();
+                e.preventDefault();
 
- funcao();
+                funcao();
 
- }
+            }
 
- });
+        });
 
- }
+    }
 
- aoEnter("codigoUsuario", buscarUsuario);
+    aoEnter("codigoUsuario", buscarUsuario);
 
- aoEnter("codigoExemplar", buscarExemplar);
+    aoEnter("codigoExemplar", buscarExemplar);
 
- aoEnter("reservaLivro", reservarLivro);
+    aoEnter("reservaLivro", reservarLivro);
 
- aoEnter("reservaUsuario", reservarLivro);
+    aoEnter("reservaUsuario", reservarLivro);
 
- // Se a pessoa muda o código depois de buscar, limpa os dados antigos
- campo("codigoUsuario").addEventListener("input", function () {
+    campo("codigoUsuario").addEventListener("input", function () {
 
- if (usuarioAtual && valor("codigoUsuario") !== usuarioAtual.codigo) {
+        if (usuarioAtual && valor("codigoUsuario") !== usuarioAtual.codigo) {
 
- limparUsuario(false);
+            limparUsuario(false);
 
- }
+        }
 
- });
+    });
 
- campo("codigoExemplar").addEventListener("input", function () {
+    campo("codigoExemplar").addEventListener("input", function () {
 
- if (livroAtual && valor("codigoExemplar") !== livroAtual.codigo) {
+        if (livroAtual && valor("codigoExemplar") !== livroAtual.codigo) {
 
- limparExemplar(false);
+            limparExemplar(false);
 
- }
+        }
 
- });
+    });
 
- // Filtros das tabelas
- campo("filtroDevolucao").addEventListener("input", renderTudo);
+    campo("filtroDevolucao").addEventListener("input", desenharListas);
 
- campo("filtroRenovacao").addEventListener("input", renderTudo);
+    campo("filtroRenovacao").addEventListener("input", desenharListas);
 
- // Atualiza as listas ao trocar de aba e guarda a aba na URL
- document.querySelectorAll("#mainTabs button[data-bs-toggle='tab']")
- .forEach(function (botao) {
+    document.querySelectorAll("#mainTabs button[data-bs-toggle='tab']")
+        .forEach(function (botao) {
 
- botao.addEventListener("shown.bs.tab", function () {
+            botao.addEventListener("shown.bs.tab", function () {
 
- const aba = botao.getAttribute("data-bs-target").replace("#", "");
+                const aba = botao.getAttribute("data-bs-target").replace("#", "");
 
- history.replaceState(null, "", "#" + aba);
+                history.replaceState(null, "", "#" + aba);
 
- renderTudo();
+                renderTudo();
 
- });
+            });
 
- });
+        });
 
 }
 
-// Permite abrir direto numa aba: emprestimo.html#reservas
 function abrirAbaDoHash() {
 
- const aba = location.hash.replace("#", "");
+    const aba = location.hash.replace("#", "");
 
- if (["devolucoes", "renovacoes", "reservas"].includes(aba)) {
+    if (["devolucoes", "renovacoes", "reservas"].includes(aba)) {
 
- mostrarAba(aba);
+        mostrarAba(aba);
 
- }
+    }
 
 }
 
 function mostrarAba(nome) {
 
- const botao = campo(nome + "-tab");
+    const botao = campo(nome + "-tab");
 
- if (botao) bootstrap.Tab.getOrCreateInstance(botao).show();
+    if (botao) bootstrap.Tab.getOrCreateInstance(botao).show();
 
 }
 
@@ -715,124 +307,157 @@ function mostrarAba(nome) {
 // =========================================
 // USUÁRIO
 
-function buscarUsuario() {
+async function buscarUsuario() {
 
- const termo = valor("codigoUsuario");
+    const termo = valor("codigoUsuario");
 
- if (!termo) {
+    if (!termo) {
 
- avisar("Digite o código, CPF/RG ou nome do usuário.", "warning");
+        avisar("Digite o código, CPF/RG ou nome do usuário.", "warning");
 
- return;
+        return;
 
- }
+    }
 
- const resultado = localizar(
- obterDados("usuarios"),
- termo,
- ["codigo", "cpf"],
- ["nome"]
- );
+    try {
 
- if (resultado.varios) {
+        const dados = await API.usuarios(termo);
 
- avisar(descreverVarios(resultado.varios, "codigo", "nome"), "warning");
+        const usuario = escolherUnico(
+            dados.usuarios, "codigo", "nome",
+            "Usuário não encontrado. Use o botão Novo para cadastrá-lo."
+        );
 
- return;
+        if (usuario) {
 
- }
+            definirUsuario(usuario);
 
- if (!resultado.item) {
+        } else if (dados.usuarios.length === 0) {
 
- limparUsuario(false);
+            limparUsuario(false);
 
- avisar("Usuário não encontrado. Use o botão Novo para cadastrá-lo.", "danger");
+        }
 
- return;
+    } catch (erro) {
 
- }
+        avisar(erro.message, "danger");
 
- definirUsuario(resultado.item);
+    }
 
 }
 
 function definirUsuario(usuario) {
 
- usuarioAtual = usuario;
+    usuarioAtual = usuario;
 
- preencher("codigoUsuario", usuario.codigo);
+    preencher("codigoUsuario", usuario.codigo);
 
- preencher("nomeCompletoUsuario", usuario.nome);
+    preencher("nomeCompletoUsuario", usuario.nome);
 
- preencher("documentoUsuario", usuario.cpf);
+    preencher("documentoUsuario", usuario.cpf);
 
- preencher("sexoUsuario", usuario.sexo);
+    preencher("sexoUsuario", usuario.sexo);
 
- preencher("grauUsuario", usuario.grau);
+    preencher("grauUsuario", usuario.grau);
 
- preencher("turnoUsuario", usuario.turno);
+    preencher("turnoUsuario", usuario.turno);
 
- preencher("cursoUsuario", usuario.curso);
+    preencher("cursoUsuario", usuario.curso);
 
- atualizarResumoUsuario();
+    atualizarResumoUsuario();
+
+}
+
+function usuarioImpedido(usuario) {
+
+    if (usuario.status === "Bloqueado") {
+
+        return "Este usuário está bloqueado para empréstimos.";
+
+    }
+
+    if (usuario.atrasos > 0) {
+
+        return "Este usuário tem " + usuario.atrasos +
+            " empréstimo(s) em atraso. Registre a devolução antes de emprestar.";
+
+    }
+
+    return "";
 
 }
 
 function atualizarResumoUsuario() {
 
- const aviso = campo("avisoUsuario");
+    const aviso = campo("avisoUsuario");
 
- if (!usuarioAtual) {
+    if (!usuarioAtual) {
 
- aviso.className = "alert d-none py-2";
+        aviso.className = "alert d-none py-2";
 
- preencher("titulosEmprestimo", "");
+        preencher("titulosEmprestimo", "");
 
- return;
+        return;
 
- }
+    }
 
- const emUso = titulosEmUso(usuarioAtual.codigo);
+    preencher("titulosEmprestimo", usuarioAtual.em_uso + "/" + usuarioAtual.limite);
 
- const limite = limiteDoUsuario(usuarioAtual);
+    const motivo = usuarioImpedido(usuarioAtual);
 
- preencher("titulosEmprestimo", emUso + "/" + limite);
+    if (motivo) {
 
- const motivo = usuarioImpedido(usuarioAtual);
+        aviso.className = "alert alert-danger py-2";
 
- if (motivo) {
+        aviso.textContent = motivo;
 
- aviso.className = "alert alert-danger py-2";
+    } else if (usuarioAtual.em_uso >= usuarioAtual.limite) {
 
- aviso.textContent = motivo;
+        aviso.className = "alert alert-warning py-2";
 
- } else if (emUso >= limite) {
+        aviso.textContent = "Limite de " + usuarioAtual.limite +
+            " livro(s) atingido. Registre devoluções para emprestar mais.";
 
- aviso.className = "alert alert-warning py-2";
+    } else {
 
- aviso.textContent = "Limite de " + limite + " livro(s) atingido. Registre devoluções para emprestar mais.";
+        aviso.className = "alert alert-success py-2";
 
- } else {
+        aviso.textContent = "Pode pegar mais " +
+            (usuarioAtual.limite - usuarioAtual.em_uso) + " livro(s).";
 
- aviso.className = "alert alert-success py-2";
-
- aviso.textContent = "Pode pegar mais " + (limite - emUso) + " livro(s).";
-
- }
+    }
 
 }
 
 function limparUsuario(limparCodigo) {
 
- usuarioAtual = null;
+    usuarioAtual = null;
 
- if (limparCodigo) preencher("codigoUsuario", "");
+    if (limparCodigo) preencher("codigoUsuario", "");
 
- ["nomeCompletoUsuario", "documentoUsuario", "sexoUsuario",
- "grauUsuario", "turnoUsuario", "cursoUsuario"]
- .forEach(function (id) { preencher(id, ""); });
+    ["nomeCompletoUsuario", "documentoUsuario", "sexoUsuario",
+        "grauUsuario", "turnoUsuario", "cursoUsuario"]
+        .forEach(function (id) { preencher(id, ""); });
 
- atualizarResumoUsuario();
+    atualizarResumoUsuario();
+
+}
+
+async function refrescarUsuario() {
+
+    if (!usuarioAtual) return;
+
+    try {
+
+        const dados = await API.usuarios(usuarioAtual.codigo);
+
+        if (dados.usuarios.length) definirUsuario(dados.usuarios[0]);
+
+    } catch (erro) {
+
+        console.error(erro);
+
+    }
 
 }
 
@@ -842,74 +467,58 @@ function limparUsuario(limparCodigo) {
 
 function abrirNovoUsuario() {
 
- ["nuNome", "nuDocumento", "nuSexo", "nuGrau", "nuTurno", "nuCurso"]
- .forEach(function (id) { preencher(id, ""); });
+    ["nuNome", "nuDocumento", "nuSexo", "nuGrau", "nuTurno", "nuCurso"]
+        .forEach(function (id) { preencher(id, ""); });
 
- preencher("nuLimite", LIMITE_PADRAO);
+    preencher("nuLimite", 3);
 
- bootstrap.Modal.getOrCreateInstance(campo("modalNovoUsuario")).show();
+    bootstrap.Modal.getOrCreateInstance(campo("modalNovoUsuario")).show();
 
 }
 
-function salvarNovoUsuario() {
+async function salvarNovoUsuario() {
 
- const nome = valor("nuNome");
+    const nome = valor("nuNome");
 
- if (!nome) {
+    if (!nome) {
 
- avisar("Informe o nome do usuário.", "warning");
+        avisar("Informe o nome do usuário.", "warning");
 
- return;
+        return;
 
- }
+    }
 
- const usuarios = obterDados("usuarios");
+    try {
 
- const documento = valor("nuDocumento");
+        const novo = await API.criarUsuario({
 
- if (documento && usuarios.some(function (u) {
+            nome: nome,
 
- return normalizar(u.cpf) === normalizar(documento);
+            cpf: valor("nuDocumento"),
 
- })) {
+            sexo: valor("nuSexo"),
 
- avisar("Já existe um usuário com este CPF/RG.", "danger");
+            grau: valor("nuGrau"),
 
- return;
+            turno: valor("nuTurno"),
 
- }
+            curso: valor("nuCurso"),
 
- const novo = {
+            limite: Number(valor("nuLimite")) || 3
 
- codigo: proximoCodigo("U", usuarios),
+        });
 
- nome: nome,
+        bootstrap.Modal.getOrCreateInstance(campo("modalNovoUsuario")).hide();
 
- cpf: documento,
+        definirUsuario(novo);
 
- sexo: valor("nuSexo"),
+        avisar("Usuário cadastrado. Código: " + novo.codigo);
 
- grau: valor("nuGrau"),
+    } catch (erro) {
 
- turno: valor("nuTurno"),
+        avisar(erro.message, "danger");
 
- curso: valor("nuCurso"),
-
- limiteEmprestimos: Number(valor("nuLimite")) || LIMITE_PADRAO,
-
- status: "Ativo"
-
- };
-
- usuarios.push(novo);
-
- salvarDados("usuarios", usuarios);
-
- bootstrap.Modal.getOrCreateInstance(campo("modalNovoUsuario")).hide();
-
- definirUsuario(novo);
-
- avisar("Usuário cadastrado. Código: " + novo.codigo);
+    }
 
 }
 
@@ -917,102 +526,95 @@ function salvarNovoUsuario() {
 // =========================================
 // EXEMPLAR
 
-function buscarExemplar() {
+async function buscarExemplar() {
 
- const termo = valor("codigoExemplar");
+    const termo = valor("codigoExemplar");
 
- if (!termo) {
+    if (!termo) {
 
- avisar("Digite o código, ISBN ou título do exemplar.", "warning");
+        avisar("Digite o código, ISBN ou título do exemplar.", "warning");
 
- return;
+        return;
 
- }
+    }
 
- const resultado = localizar(
- obterDados("livros"),
- termo,
- ["codigo", "id", "isbn"],
- ["titulo"]
- );
+    try {
 
- if (resultado.varios) {
+        const dados = await API.livros(termo, 20);
 
- avisar(descreverVarios(resultado.varios, "codigo", "titulo"), "warning");
+        const livro = escolherUnico(
+            dados.livros, "codigo", "titulo", "Exemplar não encontrado."
+        );
 
- return;
+        if (livro) {
 
- }
+            definirExemplar(livro);
 
- if (!resultado.item) {
+        } else if (dados.livros.length === 0) {
 
- limparExemplar(false);
+            limparExemplar(false);
 
- avisar("Exemplar não encontrado.", "danger");
+        }
 
- return;
+    } catch (erro) {
 
- }
+        avisar(erro.message, "danger");
 
- definirExemplar(resultado.item);
+    }
 
 }
 
 function definirExemplar(livro) {
 
- livroAtual = livro;
+    livroAtual = livro;
 
- preencher("codigoExemplar", livro.codigo);
+    preencher("codigoExemplar", livro.codigo);
 
- preencher("tituloExemplar", livro.titulo);
+    preencher("tituloExemplar", livro.titulo);
 
- preencher("ano", livro.ano);
+    preencher("ano", livro.ano);
 
- preencher("autorExemplar", livro.autor);
+    preencher("autorExemplar", livro.autor);
 
- preencher("editoraExemplar", livro.editora);
+    preencher("editoraExemplar", livro.editora);
 
- preencher("isbnExemplar", livro.isbn);
+    preencher("isbnExemplar", livro.isbn);
 
- preencher("categoria", livro.categoria);
+    preencher("categoria", livro.categoria);
 
- preencher("localizacao", livro.localizacao);
+    preencher("localizacao", livro.localizacao);
 
- const livres = usuarioAtual
- ? disponivelPara(livro, usuarioAtual.codigo)
- : disponiveis(livro);
+    preencher(
+        "disponibilidadeExemplar",
+        livro.quantidade_disponivel + " de " + livro.quantidade
+    );
 
- preencher(
- "disponibilidadeExemplar",
- livres + " de " + totalExemplares(livro)
- );
+    campo("quantidade").max = Math.max(livro.quantidade_disponivel, 1);
 
- campo("quantidade").max = Math.max(livres, 1);
+    if (livro.quantidade_disponivel <= 0) {
 
- if (livres <= 0) {
+        avisar(
+            "Sem exemplares disponíveis. Você pode reservar na aba Reservas.",
+            "warning"
+        );
 
- avisar(
- "Sem exemplares disponíveis. Você pode reservar na aba Reservas.",
- "warning"
- );
-
- }
+    }
 
 }
 
 function limparExemplar(limparCodigo) {
 
- livroAtual = null;
+    livroAtual = null;
 
- if (limparCodigo) preencher("codigoExemplar", "");
+    if (limparCodigo) preencher("codigoExemplar", "");
 
- ["tituloExemplar", "ano", "autorExemplar", "editoraExemplar",
- "isbnExemplar", "categoria", "localizacao", "disponibilidadeExemplar"]
- .forEach(function (id) { preencher(id, ""); });
+    ["tituloExemplar", "ano", "autorExemplar", "editoraExemplar",
+        "isbnExemplar", "categoria", "localizacao", "disponibilidadeExemplar"]
+        .forEach(function (id) { preencher(id, ""); });
 
- preencher("quantidade", 1);
+    preencher("quantidade", 1);
 
- campo("quantidade").removeAttribute("max");
+    campo("quantidade").removeAttribute("max");
 
 }
 
@@ -1020,182 +622,187 @@ function limparExemplar(limparCodigo) {
 // =========================================
 // OBRAS DO EMPRÉSTIMO (lista temporária)
 
-function adicionarObra() {
+async function adicionarObra() {
 
- if (!usuarioAtual) {
+    if (!usuarioAtual) {
 
- avisar("Busque o usuário antes de adicionar obras.", "warning");
+        avisar("Busque o usuário antes de adicionar obras.", "warning");
 
- return;
+        return;
 
- }
+    }
 
- if (!livroAtual) {
+    if (!livroAtual) {
 
- avisar("Busque um exemplar antes de adicionar.", "warning");
+        avisar("Busque um exemplar antes de adicionar.", "warning");
 
- return;
+        return;
 
- }
+    }
 
- const motivo = usuarioImpedido(usuarioAtual);
+    const motivo = usuarioImpedido(usuarioAtual);
 
- if (motivo) {
+    if (motivo) {
 
- avisar(motivo, "danger");
+        avisar(motivo, "danger");
 
- return;
+        return;
 
- }
+    }
 
- // Lê o livro de novo para ter o estoque mais atual
- const livro = obterDados("livros").find(function (l) {
+    let livro;
 
- return String(l.id) === String(livroAtual.id);
+    try {
 
- });
+        const dados = await API.livros(livroAtual.codigo, 1);
 
- if (!livro) {
+        livro = dados.livros[0];
 
- avisar("Este livro não existe mais no acervo.", "danger");
+    } catch (erro) {
 
- return;
+        avisar(erro.message, "danger");
 
- }
+        return;
 
- const quantidade = Number(valor("quantidade") || 1);
+    }
 
- if (!Number.isInteger(quantidade) || quantidade < 1) {
+    if (!livro) {
 
- avisar("Informe uma quantidade válida.", "warning");
+        avisar("Este livro não existe mais no acervo.", "danger");
 
- return;
+        return;
 
- }
+    }
 
- const existente = obrasSelecionadas.find(function (o) {
+    const quantidade = Number(valor("quantidade") || 1);
 
- return String(o.id) === String(livro.id);
+    if (!Number.isInteger(quantidade) || quantidade < 1) {
 
- });
+        avisar("Informe uma quantidade válida.", "warning");
 
- const jaNaLista = existente ? existente.quantidade : 0;
+        return;
 
- const livres = disponivelPara(livro, usuarioAtual.codigo) - jaNaLista;
+    }
 
- if (quantidade > livres) {
+    const existente = obrasSelecionadas.find(function (o) {
 
- avisar(
- livres > 0
- ? "Só há " + livres + " exemplar(es) disponível(is) de \"" + livro.titulo + "\"."
- : "Sem exemplares disponíveis. Você pode reservar na aba Reservas.",
- "danger"
- );
+        return o.id === livro.id;
 
- return;
+    });
 
- }
+    const jaNaLista = existente ? existente.quantidade : 0;
 
- const naLista = obrasSelecionadas.reduce(function (t, o) {
+    const livres = livro.quantidade_disponivel - jaNaLista;
 
- return t + o.quantidade;
+    if (quantidade > livres) {
 
- }, 0);
+        avisar(
+            livres > 0
+                ? "Só há " + livres + " exemplar(es) disponível(is) de \"" + livro.titulo + "\"."
+                : "Sem exemplares disponíveis. Você pode reservar na aba Reservas.",
+            "danger"
+        );
 
- const emUso = titulosEmUso(usuarioAtual.codigo);
+        return;
 
- const limite = limiteDoUsuario(usuarioAtual);
+    }
 
- if (emUso + naLista + quantidade > limite) {
+    const naLista = obrasSelecionadas.reduce(function (t, o) {
 
- avisar(
- "Limite de " + limite + " livro(s) por usuário. " +
- "Em uso: " + emUso + ", nesta lista: " + naLista + ".",
- "danger"
- );
+        return t + o.quantidade;
 
- return;
+    }, 0);
 
- }
+    if (usuarioAtual.em_uso + naLista + quantidade > usuarioAtual.limite) {
 
- if (existente) {
+        avisar(
+            "Limite de " + usuarioAtual.limite + " livro(s) por usuário. " +
+            "Em uso: " + usuarioAtual.em_uso + ", nesta lista: " + naLista + ".",
+            "danger"
+        );
 
- existente.quantidade += quantidade;
+        return;
 
- } else {
+    }
 
- obrasSelecionadas.push({
+    if (existente) {
 
- id: livro.id,
+        existente.quantidade += quantidade;
 
- codigo: livro.codigo,
+    } else {
 
- titulo: livro.titulo,
+        obrasSelecionadas.push({
 
- autor: livro.autor,
+            id: livro.id,
 
- quantidade: quantidade
+            codigo: livro.codigo,
 
- });
+            titulo: livro.titulo,
 
- }
+            autor: livro.autor,
 
- atualizarListaObras();
+            quantidade: quantidade
 
- limparExemplar(true);
+        });
 
- avisar("Obra adicionada ao empréstimo.");
+    }
+
+    atualizarListaObras();
+
+    limparExemplar(true);
+
+    avisar("Obra adicionada ao empréstimo.");
 
 }
 
 function atualizarListaObras() {
 
- const lista = campo("obrasAdicionadas");
+    const lista = campo("obrasAdicionadas");
 
- if (obrasSelecionadas.length === 0) {
+    if (obrasSelecionadas.length === 0) {
 
- lista.innerHTML =
- '<p class="text-body-secondary mb-0">' +
- 'Nenhuma obra adicionada ainda. Busque um exemplar e use ' +
- '<strong>Adicionar obra</strong>.</p>';
+        lista.innerHTML =
+            '<p class="text-body-secondary mb-0">' +
+            'Nenhuma obra adicionada ainda. Busque um exemplar e use ' +
+            '<strong>Adicionar obra</strong>.</p>';
 
- return;
+        return;
 
- }
+    }
 
- let html =
- '<h6 class="text-primary mb-3">' +
- '<i class="bi bi-book-half"></i> Obras selecionadas</h6>' +
- '<div class="list-group">';
+    let html =
+        '<h6 class="text-primary mb-3">' +
+        '<i class="bi bi-book-half"></i> Obras selecionadas</h6>' +
+        '<div class="list-group">';
 
- obrasSelecionadas.forEach(function (obra, indice) {
+    obrasSelecionadas.forEach(function (obra, indice) {
 
- html +=
- '<div class="list-group-item d-flex justify-content-between align-items-center">' +
- '<div>' +
- '<strong>' + esc(obra.titulo) + '</strong><br>' +
- '<small class="text-body-secondary">' +
- esc(obra.autor) + ' | Código: ' + esc(obra.codigo) +
- ' | Quantidade: ' + obra.quantidade +
- '</small></div>' +
- '<button type="button" class="btn btn-sm btn-outline-danger" ' +
- 'onclick="removerObra(' + indice + ')" title="Remover">' +
- '<i class="bi bi-trash"></i></button>' +
- '</div>';
+        html +=
+            '<div class="list-group-item d-flex justify-content-between align-items-center">' +
+            '<div>' +
+            '<strong>' + esc(obra.titulo) + '</strong><br>' +
+            '<small class="text-body-secondary">' +
+            esc(obra.autor) + ' | Código: ' + esc(obra.codigo) +
+            ' | Quantidade: ' + obra.quantidade +
+            '</small></div>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger" ' +
+            'onclick="removerObra(' + indice + ')" title="Remover">' +
+            '<i class="bi bi-trash"></i></button>' +
+            '</div>';
 
- });
+    });
 
- html += '</div>';
+    html += '</div>';
 
- lista.innerHTML = html;
+    lista.innerHTML = html;
 
 }
 
 function removerObra(indice) {
 
- obrasSelecionadas.splice(indice, 1);
+    obrasSelecionadas.splice(indice, 1);
 
- atualizarListaObras();
+    atualizarListaObras();
 
 }
 
@@ -1203,200 +810,83 @@ function removerObra(indice) {
 // =========================================
 // CONFIRMAR / CANCELAR EMPRÉSTIMO
 
-function confirmarEmprestimo() {
+async function confirmarEmprestimo() {
 
- if (!usuarioAtual) {
+    if (!usuarioAtual) {
 
- avisar("Busque um usuário válido antes de continuar.", "warning");
+        avisar("Busque um usuário válido antes de continuar.", "warning");
 
- return;
+        return;
 
- }
+    }
 
- // Dados frescos do armazenamento
- const usuario = obterDados("usuarios").find(function (u) {
+    const motivo = usuarioImpedido(usuarioAtual);
 
- return u.codigo === usuarioAtual.codigo;
+    if (motivo) {
 
- });
+        avisar(motivo, "danger");
 
- if (!usuario) {
+        return;
 
- avisar("Usuário não encontrado. Busque novamente.", "danger");
+    }
 
- return;
+    if (obrasSelecionadas.length === 0) {
 
- }
+        avisar("Adicione pelo menos uma obra.", "warning");
 
- const motivo = usuarioImpedido(usuario);
+        return;
 
- if (motivo) {
+    }
 
- avisar(motivo, "danger");
+    const itens = obrasSelecionadas.map(function (o) {
 
- atualizarResumoUsuario();
+        return { livro_id: o.id, quantidade: o.quantidade };
 
- return;
+    });
 
- }
+    const total = obrasSelecionadas.reduce(function (t, o) {
 
- if (obrasSelecionadas.length === 0) {
+        return t + o.quantidade;
 
- avisar("Adicione pelo menos uma obra.", "warning");
+    }, 0);
 
- return;
+    const nome = usuarioAtual.nome;
 
- }
+    try {
 
- const quantidadeNova = obrasSelecionadas.reduce(function (t, o) {
+        const resposta = await API.emprestar(usuarioAtual.id, itens);
 
- return t + o.quantidade;
+        avisar(
+            "Empréstimo registrado para " + nome + ".\n" +
+            total + " obra(s). Devolução prevista: " +
+            formatarData(resposta.data_prevista)
+        );
 
- }, 0);
+        cancelarEmprestimo();
 
- const emUso = titulosEmUso(usuario.codigo);
+    } catch (erro) {
 
- const limite = limiteDoUsuario(usuario);
+        avisar(erro.message, "danger");
 
- if (emUso + quantidadeNova > limite) {
+        await refrescarUsuario();
 
- avisar("O usuário ultrapassaria o limite de " + limite + " livro(s).", "danger");
+    }
 
- return;
-
- }
-
- const livros = obterDados("livros");
-
- // Confere o estoque de todas as obras antes de gravar qualquer coisa
- for (const obra of obrasSelecionadas) {
-
- const livro = livros.find(function (l) {
-
- return String(l.id) === String(obra.id);
-
- });
-
- if (!livro) {
-
- avisar("O livro \"" + obra.titulo + "\" não foi encontrado.", "danger");
-
- return;
-
- }
-
- if (disponivelPara(livro, usuario.codigo) < obra.quantidade) {
-
- avisar("Estoque insuficiente para: " + obra.titulo, "danger");
-
- return;
-
- }
-
- }
-
- const hoje = hojeISO();
-
- const prevista = somarDias(hoje, PRAZO_DIAS);
-
- const emprestimos = obterDados("emprestimos");
-
- const novos = obrasSelecionadas.map(function (obra) {
-
- return {
-
- id: Date.now() + Math.floor(Math.random() * 100000),
-
- codigoUsuario: usuario.codigo,
-
- nomeUsuario: usuario.nome,
-
- livroId: obra.id,
-
- codigoExemplar: obra.codigo,
-
- titulo: obra.titulo,
-
- autor: obra.autor,
-
- quantidade: obra.quantidade,
-
- dataEmprestimo: hoje,
-
- dataPrevista: prevista,
-
- dataDevolucao: null,
-
- renovacoes: 0,
-
- status: "Emprestado"
-
- };
-
- });
-
- // Atualiza o estoque (a quantidade total não muda)
- obrasSelecionadas.forEach(function (obra) {
-
- const livro = livros.find(function (l) {
-
- return String(l.id) === String(obra.id);
-
- });
-
- livro.quantidadeDisponivel = disponiveis(livro) - obra.quantidade;
-
- atualizarStatusLivro(livro);
-
- });
-
- // Reservas do próprio usuário para estes livros viram "Atendida"
- const reservas = obterDados("reservas");
-
- reservas.forEach(function (r) {
-
- const ativa = r.status === ST_AGUARDANDO || r.status === ST_RETIRADA;
-
- const dele = r.codigoUsuario === usuario.codigo;
-
- const comprou = obrasSelecionadas.some(function (o) {
-
- return String(o.id) === String(r.livroId);
-
- });
-
- if (ativa && dele && comprou) r.status = "Atendida";
-
- });
-
- salvarDados("livros", livros);
-
- salvarDados("reservas", reservas);
-
- salvarDados("emprestimos", emprestimos.concat(novos));
-
- avisar(
- "Empréstimo registrado para " + usuario.nome + ".\n" +
- quantidadeNova + " obra(s). Devolução prevista: " + formatarData(prevista)
- );
-
- cancelarEmprestimo();
-
- renderTudo();
+    await renderTudo();
 
 }
 
 function cancelarEmprestimo() {
 
- obrasSelecionadas = [];
+    obrasSelecionadas = [];
 
- limparUsuario(true);
+    limparUsuario(true);
 
- limparExemplar(true);
+    limparExemplar(true);
 
- atualizarListaObras();
+    atualizarListaObras();
 
- preencherDatas();
+    preencherDatas();
 
 }
 
@@ -1404,215 +894,155 @@ function cancelarEmprestimo() {
 // =========================================
 // TABELAS: DEVOLUÇÕES E RENOVAÇÕES
 
-function situacaoEmprestimo(emprestimo) {
+function situacaoEmprestimo(e) {
 
- const atraso = diasDeAtraso(emprestimo.dataPrevista);
+    if (e.dias_atraso > 0) {
 
- if (atraso > 0) {
+        return { texto: e.dias_atraso + " dia(s) de atraso", classe: "bg-danger" };
 
- return { texto: atraso + " dia(s) de atraso", classe: "bg-danger" };
+    }
 
- }
+    if (e.dias_atraso === 0) {
 
- if (atraso === 0) {
+        return { texto: "Vence hoje", classe: "bg-warning text-dark" };
 
- return { texto: "Vence hoje", classe: "bg-warning text-dark" };
+    }
 
- }
-
- return { texto: "No prazo", classe: "bg-success" };
+    return { texto: "No prazo", classe: "bg-success" };
 
 }
 
 function renderAtivos(tbodyId, filtroId, modo) {
 
- const termo = normalizar(valor(filtroId));
+    const termo = normalizar(valor(filtroId));
 
- const lista = emprestimosAbertos()
- .filter(function (e) {
+    const lista = emprestimosAbertos.filter(function (e) {
 
- if (!termo) return true;
+        if (!termo) return true;
 
- return [e.codigoUsuario, e.nomeUsuario, e.titulo, e.codigoExemplar]
- .some(function (c) { return normalizar(c).includes(termo); });
+        return [e.codigo_usuario, e.nome_usuario, e.titulo, e.codigo_exemplar]
+            .some(function (c) { return normalizar(c).includes(termo); });
 
- })
- .sort(function (a, b) {
+    });
 
- return a.dataPrevista.localeCompare(b.dataPrevista);
+    const colunas = modo === "devolucao" ? 7 : 6;
 
- });
+    if (lista.length === 0) {
 
- const colunas = modo === "devolucao" ? 7 : 6;
+        campo(tbodyId).innerHTML =
+            '<tr><td colspan="' + colunas + '" class="text-center text-body-secondary py-4">' +
+            (termo ? "Nenhum empréstimo encontrado para este filtro."
+                : "Nenhum empréstimo em aberto.") +
+            '</td></tr>';
 
- if (lista.length === 0) {
+        return;
 
- campo(tbodyId).innerHTML =
- '<tr><td colspan="' + colunas + '" class="text-center text-body-secondary py-4">' +
- (termo ? "Nenhum empréstimo encontrado para este filtro."
- : "Nenhum empréstimo em aberto.") +
- '</td></tr>';
+    }
 
- return;
+    campo(tbodyId).innerHTML = lista.map(function (e) {
 
- }
+        const s = situacaoEmprestimo(e);
 
- campo(tbodyId).innerHTML = lista.map(function (e) {
+        const usuario =
+            '<td><strong>' + esc(e.nome_usuario) + '</strong><br>' +
+            '<small class="text-body-secondary">' + esc(e.codigo_usuario) + '</small></td>';
 
- const s = situacaoEmprestimo(e);
+        const livro =
+            '<td>' + esc(e.titulo) + '<br>' +
+            '<small class="text-body-secondary">' + esc(e.codigo_exemplar) + '</small></td>';
 
- const usuario =
- '<td><strong>' + esc(e.nomeUsuario) + '</strong><br>' +
- '<small class="text-body-secondary">' + esc(e.codigoUsuario) + '</small></td>';
+        const situacao =
+            '<td><span class="badge ' + s.classe + '">' + s.texto + '</span></td>';
 
- const livro =
- '<td>' + esc(e.titulo) + '<br>' +
- '<small class="text-body-secondary">' + esc(e.codigoExemplar) + '</small></td>';
+        if (modo === "devolucao") {
 
- const situacao =
- '<td><span class="badge ' + s.classe + '">' + s.texto + '</span></td>';
+            return '<tr>' + usuario + livro +
+                '<td class="text-center">' + e.quantidade + '</td>' +
+                '<td>' + formatarData(e.data_emprestimo) + '</td>' +
+                '<td>' + formatarData(e.data_prevista) + '</td>' +
+                situacao +
+                '<td class="text-end">' +
+                '<button class="btn btn-sm btn-outline-danger" onclick="devolver(' + e.id + ')">' +
+                '<i class="bi bi-journal-arrow-down me-1"></i>Devolver</button></td></tr>';
 
- if (modo === "devolucao") {
+        }
 
- return '<tr>' + usuario + livro +
- '<td class="text-center">' + e.quantidade + '</td>' +
- '<td>' + formatarData(e.dataEmprestimo) + '</td>' +
- '<td>' + formatarData(e.dataPrevista) + '</td>' +
- situacao +
- '<td class="text-end">' +
- '<button class="btn btn-sm btn-outline-danger" onclick="devolver(' + e.id + ')">' +
- '<i class="bi bi-journal-arrow-down me-1"></i>Devolver</button></td></tr>';
+        return '<tr>' + usuario + livro +
+            '<td>' + formatarData(e.data_prevista) + '</td>' +
+            '<td class="text-center">' + e.renovacoes + '/' + MAX_RENOVACOES + '</td>' +
+            situacao +
+            '<td class="text-end">' +
+            '<button class="btn btn-sm btn-outline-success" onclick="renovar(' + e.id + ')">' +
+            '<i class="bi bi-arrow-repeat me-1"></i>Renovar</button></td></tr>';
 
- }
-
- return '<tr>' + usuario + livro +
- '<td>' + formatarData(e.dataPrevista) + '</td>' +
- '<td class="text-center">' + (e.renovacoes || 0) + '/' + MAX_RENOVACOES + '</td>' +
- situacao +
- '<td class="text-end">' +
- '<button class="btn btn-sm btn-outline-success" onclick="renovar(' + e.id + ')">' +
- '<i class="bi bi-arrow-repeat me-1"></i>Renovar</button></td></tr>';
-
- }).join("");
+    }).join("");
 
 }
 
 async function devolver(id) {
 
- const emprestimos = obterDados("emprestimos");
+    const emprestimo = emprestimosAbertos.find(function (e) { return e.id === id; });
 
- const emprestimo = emprestimos.find(function (e) { return e.id === id; });
+    if (!emprestimo) return;
 
- if (!emprestimo || emprestimo.status !== "Emprestado") return;
+    const ok = await confirmar(
+        "Registrar devolução",
+        emprestimo.titulo + " (" + emprestimo.quantidade + "x), emprestado a " +
+        emprestimo.nome_usuario + ".",
+        "Devolver",
+        "btn-danger"
+    );
 
- const ok = await confirmar(
- "Registrar devolução",
- emprestimo.titulo + " (" + emprestimo.quantidade + "x), emprestado a " +
- emprestimo.nomeUsuario + ".",
- "Devolver",
- "btn-danger"
- );
+    if (!ok) return;
 
- if (!ok) return;
+    try {
 
- emprestimo.status = "Devolvido";
+        const resposta = await API.devolver(id);
 
- emprestimo.dataDevolucao = hojeISO();
+        let mensagem = "Devolução registrada.";
 
- const livros = obterDados("livros");
+        if (resposta.dias_atraso > 0) {
 
- const livro = livros.find(function (l) {
+            mensagem += "\nDevolvido com " + resposta.dias_atraso + " dia(s) de atraso.";
 
- return String(l.id) === String(emprestimo.livroId);
+        }
 
- });
+        if (resposta.reservas_liberadas.length) {
 
- if (livro) {
+            mensagem += "\nReserva liberada para: " +
+                resposta.reservas_liberadas.join(", ") + ".";
 
- livro.quantidadeDisponivel = Math.min(
- totalExemplares(livro),
- disponiveis(livro) + emprestimo.quantidade
- );
+        }
 
- atualizarStatusLivro(livro);
+        avisar(mensagem, resposta.dias_atraso > 0 ? "warning" : "success");
 
- }
+    } catch (erro) {
 
- salvarDados("emprestimos", emprestimos);
+        avisar(erro.message, "danger");
 
- salvarDados("livros", livros);
+    }
 
- const promovidas = livro ? promoverReservas(livros, emprestimo.livroId) : [];
+    await refrescarUsuario();
 
- const atraso = diasDeAtraso(emprestimo.dataPrevista);
-
- let mensagem = "Devolução registrada.";
-
- if (atraso > 0) mensagem += "\nDevolvido com " + atraso + " dia(s) de atraso.";
-
- if (promovidas.length) {
-
- mensagem += "\nReserva liberada para: " +
- promovidas.map(function (r) { return r.nomeUsuario; }).join(", ") + ".";
-
- }
-
- avisar(mensagem, atraso > 0 ? "warning" : "success");
-
- atualizarResumoUsuario();
-
- renderTudo();
+    await renderTudo();
 
 }
 
-function renovar(id) {
+async function renovar(id) {
 
- const emprestimos = obterDados("emprestimos");
+    try {
 
- const emprestimo = emprestimos.find(function (e) { return e.id === id; });
+        const resposta = await API.renovar(id);
 
- if (!emprestimo || emprestimo.status !== "Emprestado") return;
+        avisar("Renovado. Nova devolução: " + formatarData(resposta.data_prevista));
 
- if (diasDeAtraso(emprestimo.dataPrevista) > 0) {
+    } catch (erro) {
 
- avisar("Empréstimo em atraso. Registre a devolução.", "danger");
+        avisar(erro.message, "danger");
 
- return;
+    }
 
- }
-
- if ((emprestimo.renovacoes || 0) >= MAX_RENOVACOES) {
-
- avisar("Limite de " + MAX_RENOVACOES + " renovações atingido.", "danger");
-
- return;
-
- }
-
- const reservadoPorOutro = reservasAtivas().some(function (r) {
-
- return String(r.livroId) === String(emprestimo.livroId) &&
- r.codigoUsuario !== emprestimo.codigoUsuario;
-
- });
-
- if (reservadoPorOutro) {
-
- avisar("Este livro tem reserva de outro usuário e não pode ser renovado.", "danger");
-
- return;
-
- }
-
- emprestimo.dataPrevista = somarDias(emprestimo.dataPrevista, PRAZO_DIAS);
-
- emprestimo.renovacoes = (emprestimo.renovacoes || 0) + 1;
-
- salvarDados("emprestimos", emprestimos);
-
- avisar("Renovado. Nova devolução: " + formatarData(emprestimo.dataPrevista));
-
- renderTudo();
+    await renderTudo();
 
 }
 
@@ -1620,191 +1050,138 @@ function renovar(id) {
 // =========================================
 // RESERVAS
 
-function reservarLivro() {
+async function reservarLivro() {
 
- const termoUsuario = valor("reservaUsuario");
+    const termoUsuario = valor("reservaUsuario");
 
- const termoLivro = valor("reservaLivro");
+    const termoLivro = valor("reservaLivro");
 
- if (!termoUsuario || !termoLivro) {
+    if (!termoUsuario || !termoLivro) {
 
- avisar("Informe o usuário e o livro.", "warning");
+        avisar("Informe o usuário e o livro.", "warning");
 
- return;
+        return;
 
- }
+    }
 
- const ru = localizar(obterDados("usuarios"), termoUsuario, ["codigo", "cpf"], ["nome"]);
+    try {
 
- if (ru.varios) { avisar(descreverVarios(ru.varios, "codigo", "nome"), "warning"); return; }
+        const du = await API.usuarios(termoUsuario);
 
- if (!ru.item) { avisar("Usuário não encontrado.", "danger"); return; }
+        const usuario = escolherUnico(du.usuarios, "codigo", "nome", "Usuário não encontrado.");
 
- const livros = obterDados("livros");
+        if (!usuario) return;
 
- const rl = localizar(livros, termoLivro, ["codigo", "id", "isbn"], ["titulo"]);
+        const dl = await API.livros(termoLivro, 20);
 
- if (rl.varios) { avisar(descreverVarios(rl.varios, "codigo", "titulo"), "warning"); return; }
+        const livro = escolherUnico(dl.livros, "codigo", "titulo", "Livro não encontrado.");
 
- if (!rl.item) { avisar("Livro não encontrado.", "danger"); return; }
+        if (!livro) return;
 
- const usuario = ru.item;
+        await API.reservar(usuario.id, livro.id);
 
- const livro = rl.item;
+        preencher("reservaUsuario", "");
 
- if (usuarioBloqueado(usuario)) {
+        preencher("reservaLivro", "");
 
- avisar("Este usuário está bloqueado.", "danger");
+        avisar("Reserva registrada para " + usuario.nome + ".");
 
- return;
+        await renderTudo();
 
- }
+    } catch (erro) {
 
- const duplicada = reservasAtivas().some(function (r) {
+        avisar(erro.message, "danger");
 
- return r.codigoUsuario === usuario.codigo &&
- String(r.livroId) === String(livro.id);
-
- });
-
- if (duplicada) {
-
- avisar("Este usuário já reservou este livro.", "warning");
-
- return;
-
- }
-
- if (disponivelPara(livro, usuario.codigo) > 0) {
-
- avisar("Há exemplares disponíveis. Faça o empréstimo direto na aba Empréstimos.", "warning");
-
- return;
-
- }
-
- const reservas = obterDados("reservas");
-
- reservas.push({
-
- id: Date.now() + Math.floor(Math.random() * 100000),
-
- codigoUsuario: usuario.codigo,
-
- nomeUsuario: usuario.nome,
-
- livroId: livro.id,
-
- codigoExemplar: livro.codigo,
-
- titulo: livro.titulo,
-
- dataReserva: hojeISO(),
-
- status: ST_AGUARDANDO
-
- });
-
- salvarDados("reservas", reservas);
-
- preencher("reservaUsuario", "");
-
- preencher("reservaLivro", "");
-
- avisar("Reserva registrada para " + usuario.nome + ".");
-
- renderTudo();
+    }
 
 }
 
 function renderReservas() {
 
- const lista = reservasAtivas().sort(function (a, b) { return a.id - b.id; });
+    if (reservasAtivas.length === 0) {
 
- if (lista.length === 0) {
+        campo("tabelaReservas").innerHTML =
+            '<tr><td colspan="5" class="text-center text-body-secondary py-4">' +
+            'Nenhuma reserva ativa.</td></tr>';
 
- campo("tabelaReservas").innerHTML =
- '<tr><td colspan="5" class="text-center text-body-secondary py-4">' +
- 'Nenhuma reserva ativa.</td></tr>';
+        return;
 
- return;
+    }
 
- }
+    campo("tabelaReservas").innerHTML = reservasAtivas.map(function (r) {
 
- campo("tabelaReservas").innerHTML = lista.map(function (r) {
+        const pronta = r.status === ST_RETIRADA;
 
- const pronta = r.status === ST_RETIRADA;
+        return '<tr>' +
+            '<td><strong>' + esc(r.nome_usuario) + '</strong><br>' +
+            '<small class="text-body-secondary">' + esc(r.codigo_usuario) + '</small></td>' +
+            '<td>' + esc(r.titulo) + '<br>' +
+            '<small class="text-body-secondary">' + esc(r.codigo_exemplar) + '</small></td>' +
+            '<td>' + formatarData(r.data_reserva) + '</td>' +
+            '<td><span class="badge ' + (pronta ? "bg-success" : "bg-warning text-dark") + '">' +
+            esc(r.status) + '</span></td>' +
+            '<td class="text-end">' +
+            (pronta
+                ? '<button class="btn btn-sm btn-success me-1" onclick="emprestarReserva(' + r.id + ')">' +
+                '<i class="bi bi-journal-arrow-up me-1"></i>Emprestar</button>'
+                : '') +
+            '<button class="btn btn-sm btn-outline-danger" onclick="cancelarReserva(' + r.id + ')">' +
+            '<i class="bi bi-x-lg me-1"></i>Cancelar</button></td></tr>';
 
- return '<tr>' +
- '<td><strong>' + esc(r.nomeUsuario) + '</strong><br>' +
- '<small class="text-body-secondary">' + esc(r.codigoUsuario) + '</small></td>' +
- '<td>' + esc(r.titulo) + '<br>' +
- '<small class="text-body-secondary">' + esc(r.codigoExemplar) + '</small></td>' +
- '<td>' + formatarData(r.dataReserva) + '</td>' +
- '<td><span class="badge ' + (pronta ? "bg-success" : "bg-warning text-dark") + '">' +
- esc(r.status) + '</span></td>' +
- '<td class="text-end">' +
- (pronta
- ? '<button class="btn btn-sm btn-success me-1" onclick="emprestarReserva(' + r.id + ')">' +
- '<i class="bi bi-journal-arrow-up me-1"></i>Emprestar</button>'
- : '') +
- '<button class="btn btn-sm btn-outline-danger" onclick="cancelarReserva(' + r.id + ')">' +
- '<i class="bi bi-x-lg me-1"></i>Cancelar</button></td></tr>';
-
- }).join("");
+    }).join("");
 
 }
 
-// Leva a reserva liberada para a aba de empréstimo, já preenchida
-function emprestarReserva(id) {
+async function emprestarReserva(id) {
 
- const reserva = obterDados("reservas").find(function (r) { return r.id === id; });
+    const reserva = reservasAtivas.find(function (r) { return r.id === id; });
 
- if (!reserva) return;
+    if (!reserva) return;
 
- mostrarAba("emprestimos");
+    mostrarAba("emprestimos");
 
- cancelarEmprestimo();
+    cancelarEmprestimo();
 
- preencher("codigoUsuario", reserva.codigoUsuario);
+    preencher("codigoUsuario", reserva.codigo_usuario);
 
- buscarUsuario();
+    await buscarUsuario();
 
- preencher("codigoExemplar", reserva.codigoExemplar);
+    preencher("codigoExemplar", reserva.codigo_exemplar);
 
- buscarExemplar();
+    await buscarExemplar();
 
- window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
 
 }
 
 async function cancelarReserva(id) {
 
- const reservas = obterDados("reservas");
+    const reserva = reservasAtivas.find(function (r) { return r.id === id; });
 
- const reserva = reservas.find(function (r) { return r.id === id; });
+    if (!reserva) return;
 
- if (!reserva) return;
+    const ok = await confirmar(
+        "Cancelar reserva",
+        reserva.titulo + ", reservado por " + reserva.nome_usuario + ".",
+        "Cancelar reserva",
+        "btn-danger"
+    );
 
- const ok = await confirmar(
- "Cancelar reserva",
- reserva.titulo + ", reservado por " + reserva.nomeUsuario + ".",
- "Cancelar reserva",
- "btn-danger"
- );
+    if (!ok) return;
 
- if (!ok) return;
+    try {
 
- reserva.status = "Cancelada";
+        await API.cancelarReserva(id);
 
- salvarDados("reservas", reservas);
+        avisar("Reserva cancelada.");
 
- // Se o exemplar estava separado, passa para o próximo da fila
- promoverReservas(obterDados("livros"), reserva.livroId);
+    } catch (erro) {
 
- avisar("Reserva cancelada.");
+        avisar(erro.message, "danger");
 
- renderTudo();
+    }
+
+    await renderTudo();
 
 }
 
@@ -1814,22 +1191,42 @@ async function cancelarReserva(id) {
 
 function atualizarBadges() {
 
- campo("badgeDevolucoes").textContent = emprestimosAbertos().length;
+    campo("badgeDevolucoes").textContent = emprestimosAbertos.length;
 
- campo("badgeReservas").textContent = reservasAtivas().length;
+    campo("badgeReservas").textContent = reservasAtivas.length;
 
 }
 
-function renderTudo() {
+function desenharListas() {
 
- renderAtivos("tabelaDevolucoes", "filtroDevolucao", "devolucao");
+    renderAtivos("tabelaDevolucoes", "filtroDevolucao", "devolucao");
 
- renderAtivos("tabelaRenovacoes", "filtroRenovacao", "renovacao");
+    renderAtivos("tabelaRenovacoes", "filtroRenovacao", "renovacao");
 
- renderReservas();
+    renderReservas();
 
- atualizarBadges();
+    atualizarBadges();
 
- atualizarListaObras();
+}
+
+async function renderTudo() {
+
+    try {
+
+        const resultados = await Promise.all([API.emprestimos(), API.reservas()]);
+
+        emprestimosAbertos = resultados[0].emprestimos;
+
+        reservasAtivas = resultados[1].reservas;
+
+    } catch (erro) {
+
+        avisar(erro.message, "danger");
+
+        return;
+
+    }
+
+    desenharListas();
 
 }

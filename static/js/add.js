@@ -1,115 +1,78 @@
 const form = document.getElementById("formLivro");
 const mensagem = document.getElementById("mensagem");
 
+function mostrarMensagem(tipo, icone, titulo, texto) {
 
-form.addEventListener("submit", function(event){
+    mensagem.className = "alert alert-" + tipo + " mt-4";
+
+    mensagem.textContent = "";
+
+    const i = document.createElement("i");
+    i.className = "bi " + icone;
+
+    const forte = document.createElement("strong");
+    forte.textContent = " " + titulo + " ";
+
+    mensagem.append(i, forte, texto);
+
+}
+
+form.addEventListener("submit", async function (event) {
 
     event.preventDefault();
 
-
-    // Cria o objeto do livro
+    const botao = form.querySelector("button[type='submit']");
 
     const livro = {
 
-        id: Date.now(),
+        titulo: document.getElementById("titulo").value.trim(),
 
-        titulo: document
-            .getElementById("titulo")
-            .value
-            .trim(),
+        autor: document.getElementById("autor").value.trim(),
 
-        autor: document
-            .getElementById("autor")
-            .value
-            .trim(),
+        ano: document.getElementById("ano").value,
 
-        ano: document
-            .getElementById("ano")
-            .value,
+        editora: document.getElementById("editora").value.trim(),
 
-        editora: document
-            .getElementById("editora")
-            .value
-            .trim(),
+        isbn: document.getElementById("isbn").value.trim(),
 
-        isbn: document
-            .getElementById("isbn")
-            .value
-            .trim(),
+        categoria: document.getElementById("categoria").value,
 
-        categoria: document
-            .getElementById("categoria")
-            .value,
+        quantidade: document.getElementById("quantidade").value,
 
-        quantidade: document
-            .getElementById("quantidade")
-            .value,
+        localizacao: document.getElementById("localizacao").value.trim(),
 
-        localizacao: document
-            .getElementById("localizacao")
-            .value
-            .trim(),
-
-        descricao: document
-            .getElementById("descricao")
-            .value
-            .trim(),
-
-        status: "Disponível"
+        descricao: document.getElementById("descricao").value.trim()
 
     };
 
+    botao.disabled = true;
 
-    // Busca os livros existentes
+    try {
 
-    let livros =
-        JSON.parse(
-            localStorage.getItem("livros")
-        ) || [];
+        const criado = await API.criarLivro(livro);
 
+        mostrarMensagem(
+            "success",
+            "bi-check-circle-fill",
+            "Livro cadastrado!",
+            'O livro "' + criado.titulo + '" (código ' + criado.codigo +
+            ") foi adicionado com sucesso."
+        );
 
-    // Adiciona o novo livro
+        form.reset();
 
-    livros.push(livro);
+        setTimeout(function () {
 
+            window.location.href = ROTAS.dashboard;
 
-    // Salva os livros
+        }, 1500);
 
-    localStorage.setItem(
-        "livros",
-        JSON.stringify(livros)
-    );
+    } catch (erro) {
 
+        mostrarMensagem("danger", "bi-exclamation-triangle-fill", "Erro:", erro.message);
 
-    // Mostra mensagem
+        botao.disabled = false;
 
-    mensagem.className =
-        "alert alert-success mt-4";
-
-    mensagem.innerHTML = `
-
-        <i class="bi bi-check-circle-fill"></i>
-
-        <strong>Livro cadastrado!</strong>
-
-        O livro
-        <strong>${livro.titulo}</strong>
-        foi adicionado com sucesso.
-
-    `;
-
-
-    // Limpa o formulário
-
-    form.reset();
-
-
-    // Volta para o dashboard
-
-    setTimeout(function(){
-
-        window.location.href = "{% templates 'dashboard/index.html' %}"
-
-    }, 1500);
+    }
 
 });

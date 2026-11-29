@@ -1,16 +1,9 @@
-
-// MOSTRAR TELA DE CADASTRO
-
-
 function mostrarCadastro() {
 
     document.getElementById("login").style.display = "none";
     document.getElementById("cadastro").style.display = "block";
 
 }
-
-
-// MOSTRAR TELA DE LOGIN
 
 function mostrarLogin() {
 
@@ -19,18 +12,14 @@ function mostrarLogin() {
 
 }
 
-
-// CADASTRAR USUÁRIO
-
-
-function cadastrar() {
+async function cadastrar() {
 
     const nome = document.getElementById("nome").value.trim();
     const email = document.getElementById("emailCadastro").value.trim();
     const senha = document.getElementById("senhaCadastro").value;
     const confirmar = document.getElementById("confirmarSenha").value;
 
-    if(nome == "" || email == "" || senha == "" || confirmar == ""){
+    if (nome === "" || email === "" || senha === "" || confirmar === "") {
 
         alert("Preencha todos os campos.");
 
@@ -38,7 +27,7 @@ function cadastrar() {
 
     }
 
-    if(senha != confirmar){
+    if (senha !== confirmar) {
 
         alert("As senhas não coincidem.");
 
@@ -46,101 +35,69 @@ function cadastrar() {
 
     }
 
-    const usuario = {
+    try {
 
-        nome: nome,
+        await API.cadastro(nome, email, senha);
 
-        email: email,
+        alert("Cadastro realizado com sucesso!");
 
-        senha: senha
+        mostrarLogin();
 
-    };
+    } catch (erro) {
 
-    localStorage.setItem("usuario", JSON.stringify(usuario));
+        alert(erro.message);
 
-    alert("Cadastro realizado com sucesso!");
-
-    mostrarLogin();
+    }
 
 }
 
-
-// LOGIN
-
-
-function entrar() {
+async function entrar() {
 
     const email = document.getElementById("emailLogin").value.trim();
     const senha = document.getElementById("senhaLogin").value;
 
-    const usuario = JSON.parse(localStorage.getItem("usuario"));
+    if (email === "" || senha === "") {
 
-    if(usuario == null){
-
-        alert("Nenhum usuário cadastrado.");
+        alert("Informe e-mail e senha.");
 
         return;
 
     }
 
-    if(email === usuario.email && senha === usuario.senha){
+    try {
 
-        localStorage.setItem("logado", "true");
+        await API.login(email, senha);
 
-        window.location.href = "{% templates 'dashboard/index.html' %}";
+        window.location.href = ROTAS.dashboard;
 
-    }
+    } catch (erro) {
 
-    else{
-
-        alert("E-mail ou senha incorretos.");
+        alert(erro.message);
 
     }
 
 }
 
+document.addEventListener("DOMContentLoaded", function () {
 
-// VERIFICAR LOGIN
+    ["emailLogin", "senhaLogin"].forEach(function (id) {
 
+        document.getElementById(id).addEventListener("keydown", function (e) {
 
-function verificarLogin(){
+            if (e.key === "Enter") entrar();
 
-    if(localStorage.getItem("logado") != "true"){
+        });
 
-        window.location.href = "{% templates 'usuarios/login.html' %}";
+    });
 
-    }
+    ["nome", "emailCadastro", "senhaCadastro", "confirmarSenha"].forEach(function (id) {
 
-}
+        document.getElementById(id).addEventListener("keydown", function (e) {
 
+            if (e.key === "Enter") cadastrar();
 
-// LOGOUT
+        });
 
+    });
 
-function sair(){
-
-    localStorage.removeItem("logado");
-
-    window.location.href = "{% templates 'usuarios/login.html' %}";
-
-}
-
-
-// TEMA
-
-
-function alternarTema(){
-
-    const body = document.body;
-
-    if(body.getAttribute("data-bs-theme") == "dark"){
-
-        body.setAttribute("data-bs-theme","light");
-
-    }else{
-
-        body.setAttribute("data-bs-theme","dark");
-
-    }
-
-}
+});

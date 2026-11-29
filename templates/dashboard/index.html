@@ -213,7 +213,7 @@ Ações Rápidas
 
     <div
         class="card dashboard-card shadow acao h-100"
-        onclick= verLivros()>
+        onclick="verLivros()">
 
         <div class="card-body text-center">
 
@@ -243,7 +243,7 @@ Ações Rápidas
 
     <div
         class="card dashboard-card shadow acao h-100"
-        onclick= adicionarLivro()>
+        onclick="adicionarLivro()">
 
         <div class="card-body text-center">
 
@@ -364,62 +364,8 @@ Ações Rápidas
             </thead>
 
             <tbody id="tabelaLivros">
-
-                <tr>
-
-                    <td>Dom Casmurro</td>
-
-                    <td>Machado de Assis</td>
-
-                    <td>
-
-                        <span class="badge bg-success">
-
-                            Disponível
-
-                        </span>
-
-                    </td>
-
-                </tr>
-
-                <tr>
-
-                    <td>O Cortiço</td>
-
-                    <td>Aluísio Azevedo</td>
-
-                    <td>
-
-                        <span class="badge bg-warning text-dark">
-
-                            Emprestado
-
-                        </span>
-
-                    </td>
-
-                </tr>
-
-                <tr>
-
-                    <td>Clean Code</td>
-
-                    <td>Robert C. Martin</td>
-
-                    <td>
-
-                        <span class="badge bg-success">
-
-                            Disponível
-
-                        </span>
-
-                    </td>
-
-                </tr>
-
-            </tbody>
+<tr><td colspan="3" class="text-center text-body-secondary py-4">Carregando...</td></tr>
+</tbody>
 
         </table>
 
@@ -431,6 +377,8 @@ Ações Rápidas
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 
+{% include 'partials/rotas.html' %}
+<script src="{% static 'js/api.js' %}"></script>
 <script src="{% static 'js/index.js' %}"></script>
 
 </body>
