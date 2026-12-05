@@ -9,6 +9,7 @@ urlpatterns = [
     path("login/", api_usuarios.login_api),
     path("logout/", api_usuarios.logout_api),
     path("cadastro/", api_usuarios.cadastro_api),
+    path("reenviar-confirmacao/", api_usuarios.reenviar_confirmacao_api),
     path("eu/", api_usuarios.eu),
     path("usuarios/", api_usuarios.usuarios),
 
