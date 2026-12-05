@@ -28,7 +28,7 @@ SECRET_KEY = str(os.getenv('SECRET_KEY'))
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['192.168.3.110']
 
 
 # Application definition
@@ -132,8 +132,24 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+DEFAULT_FROM_EMAIL = os.getenv("EMAIL_FROM", "Biblioteca Escolar <nao-responda@localhost>")
+
+if os.getenv("EMAIL_HOST_USER"):
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.getenv("EMAIL_HOST", "smtp.gmail.com"),
+                'port': int(os.getenv("EMAIL_PORT", "587")),
+                'use_tls': True,
+                'username': os.getenv("EMAIL_HOST_USER"),
+                'password': os.getenv("EMAIL_HOST_PASSWORD", ""),
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
