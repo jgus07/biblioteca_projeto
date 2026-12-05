@@ -6,14 +6,6 @@ CREATE DATABASE biblioteca_escolar
 
 USE biblioteca_escolar;
 
-CREATE TABLE contas (
-    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    nome        VARCHAR(120) NOT NULL,
-    email       VARCHAR(160) NOT NULL UNIQUE,
-    senha_hash  VARCHAR(255) NOT NULL,
-    criado_em   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE categorias (
     id    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     nome  VARCHAR(60) NOT NULL UNIQUE
