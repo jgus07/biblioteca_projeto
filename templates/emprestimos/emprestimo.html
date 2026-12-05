@@ -13,8 +13,8 @@
 
     <!-- CSS global + CSS da página -->
     {% load static %}
-    <link rel="stylesheet" href="{% static 'css/style.css' %}">
-    <link rel="stylesheet" href="{% static 'css/emprestimo.css' %}">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=3">
+    <link rel="stylesheet" href="{% static 'css/emprestimo.css' %}?v=3">
 
 </head>
 
@@ -492,8 +492,8 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Script -->
     {% include 'partials/rotas.html' %}
-<script src="{% static 'js/api.js' %}"></script>
-<script src="{% static 'js/emprestimo.js' %}"></script>
+<script src="{% static 'js/api.js' %}?v=3"></script>
+<script src="{% static 'js/emprestimo.js' %}?v=3"></script>
 </body>
 
 </html>

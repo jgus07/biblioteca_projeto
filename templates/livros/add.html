@@ -30,14 +30,14 @@
     {% load static %}
     <link
         rel="stylesheet"
-        href="{% static 'css/style.css' %}">
+        href="{% static 'css/style.css' %}?v=3">
 
 
     <!-- CSS da página -->
 
     <link
         rel="stylesheet"
-        href="{% static 'css/add.css' %}">
+        href="{% static 'css/add.css' %}?v=3">
 
 </head>
 
@@ -481,8 +481,8 @@
 
 
     {% include 'partials/rotas.html' %}
-<script src="{% static 'js/api.js' %}"></script>
-<script src="{% static 'js/add.js' %}"></script>
+<script src="{% static 'js/api.js' %}?v=3"></script>
+<script src="{% static 'js/add.js' %}?v=3"></script>
 
 </body>
 

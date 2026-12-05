@@ -41,7 +41,11 @@ async function chamarApi(url, opcoes) {
 
     if (!resposta.ok) {
 
-        throw new Error(dados.erro || "Erro no servidor.");
+        const erro = new Error(dados.erro || "Erro no servidor.");
+
+        erro.codigo = dados.codigo;
+
+        throw erro;
 
     }
 
@@ -62,6 +66,8 @@ const API = {
     logout: () => enviar("/api/logout/"),
 
     cadastro: (nome, email, senha) => enviar("/api/cadastro/", { nome, email, senha }),
+
+    reenviarConfirmacao: (email) => enviar("/api/reenviar-confirmacao/", { email }),
 
     eu: () => chamarApi("/api/eu/"),
 

@@ -18,7 +18,7 @@ O projeto consiste em um Sistema de Gerenciamento de Biblioteca, que abrange des
 
 ## Funcionalidades
 
-- **Login e cadastro** do administrador (autenticação do Django, com senha criptografada);
+- **Login e cadastro** do administrador (autenticação do Django, senha criptografada e confirmação por e-mail);
 - **Dashboard** com o total de exemplares, quantos estão disponíveis e quantos estão emprestados, além dos últimos livros cadastrados e pesquisa rápida;
 - **Acervo:** cadastro de livros (com código gerado automaticamente), consulta com pesquisa por título, autor, código ou ISBN e tela de detalhes;
 - **Usuários da biblioteca:** cadastro dos alunos/professores direto na tela de empréstimos, com limite de livros por pessoa e possibilidade de bloqueio;
@@ -47,7 +47,7 @@ biblioteca_projeto/
 ├── setup/           # Configurações do projeto Django e rotas da API
 ├── static/          # Arquivos estáticos (css/ e js/)
 ├── templates/       # Templates HTML
-├── biblioteca.sql   # Script do banco: tabelas, views, procedures e dados de teste
+├── biblioteca.sql   # Script do banco: tabelas, views, procedures e dados de teste (lido pelo comando carregar_banco)
 ├── manage.py
 └── requirements.txt
 ```
@@ -109,23 +109,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**4. Preparar o banco de dados**
+**4. Criar o banco e o usuário no MariaDB/MySQL (uma vez só)**
 
-Crie o usuário do projeto no MariaDB/MySQL (troque a senha):
+Entre no cliente do banco como administrador (`sudo mariadb` no Linux, `mysql -u root -p` no Windows, ou a aba de consultas do HeidiSQL) e rode, trocando a senha:
 
-```bash
-sudo mariadb -e "CREATE USER 'biblioteca'@'localhost' IDENTIFIED BY 'troque_esta_senha'; GRANT ALL ON biblioteca_escolar.* TO 'biblioteca'@'localhost';"
+```sql
+CREATE DATABASE biblioteca_escolar CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'biblioteca'@'localhost' IDENTIFIED BY 'troque_esta_senha';
+GRANT ALL ON biblioteca_escolar.* TO 'biblioteca'@'localhost';
 ```
-
-Importe o script do banco:
-
-```bash
-sudo mariadb < biblioteca.sql
-```
-
-> ⚠️ O `biblioteca.sql` começa apagando o banco `biblioteca_escolar` e o recria do zero. Use-o apenas na primeira instalação. Rodá-lo de novo depois apaga todos os dados, e o `python manage.py migrate` precisa ser executado outra vez.
-
-No MySQL (em vez de MariaDB), use `mysql -u root -p < biblioteca.sql`.
 
 **5. Configurar o arquivo `.env`**
 
@@ -139,15 +131,26 @@ DB_HOST=127.0.0.1
 DB_PORT=3306
 ```
 
-Use a mesma senha do passo anterior. Esse arquivo guarda senha e **não deve ser enviado ao GitHub**. Ele já é ignorado pelo `.gitignore`.
+Use a mesma senha do passo anterior. Esse arquivo guarda senhas e **não deve ser enviado ao GitHub**. Ele já é ignorado pelo `.gitignore`. No Windows, confira que o arquivo se chama `.env` e não `.env.txt`.
 
-**6. Criar as tabelas do Django**
+**6. Criar as tabelas**
 
 ```bash
 python manage.py migrate
+python manage.py carregar_banco
 ```
 
-**7. (Opcional) Criar um superusuário**
+O primeiro comando cria as tabelas do Django (contas de login e sessões). O segundo cria as tabelas da biblioteca, as procedures e os dados de teste, lendo o `biblioteca.sql`, e não precisa do programa `mysql` instalado no terminal. Se o banco já estiver preparado, ele avisa e não apaga nada.
+
+**7. Conferir se está tudo certo**
+
+```bash
+python manage.py diagnostico
+```
+
+Ele testa a conexão, as tabelas, as procedures, a gravação no banco, o e-mail e se os arquivos do sistema são a versão nova. Cada problema aparece como `[ERRO]` com a explicação do que fazer.
+
+**8. (Opcional) Criar um superusuário**
 
 Para acessar a área administrativa do Django (`/admin/`):
 
@@ -155,7 +158,7 @@ Para acessar a área administrativa do Django (`/admin/`):
 python manage.py createsuperuser
 ```
 
-**8. Rodar o projeto**
+**9. Rodar o projeto**
 
 ```bash
 python manage.py runserver
@@ -163,10 +166,40 @@ python manage.py runserver
 
 Acesse [http://localhost:8000/](http://localhost:8000/) no navegador.
 
+## Configurar o envio de e-mail
+
+Ao se cadastrar, a pessoa recebe um e-mail com um link e só consegue entrar depois de clicar nele.
+
+**Sem configuração** (modo de teste), o e-mail **não é enviado**: o Django imprime a mensagem no terminal onde o `runserver` está rodando, e o link de confirmação aparece lá. Serve para testar, mas ninguém recebe nada.
+
+**Para enviar de verdade pelo Gmail:**
+
+1. Na conta Google que vai enviar os e-mails, ative a **verificação em duas etapas**.
+2. Acesse myaccount.google.com/apppasswords e crie uma **senha de app**. Ela tem 16 letras, e deve ser usada **sem espaços**. A senha normal da conta não funciona.
+3. Acrescente ao `.env`:
+
+```
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=seuemail@gmail.com
+EMAIL_HOST_PASSWORD=senhadeapp16letras
+EMAIL_FROM="Biblioteca Escolar <seuemail@gmail.com>"
+```
+
+4. No `setup/settings.py`, o bloco `MAILERS` deve ser o do arquivo `settings_email.py.txt` deste pacote. O Django 6.1 usa `MAILERS` no lugar das antigas `EMAIL_HOST` e similares.
+5. Reinicie o servidor e teste o envio:
+
+```bash
+python manage.py testar_email seuemail@gmail.com
+```
+
+Esse comando mostra o motivo exato se falhar (senha recusada, porta bloqueada etc.). Olhe também a caixa de **spam**.
+
 ### Primeiro acesso
 
 1. Na tela de login, clique em **Cadastre-se** e crie a conta do administrador;
-2. Entre com o e-mail e a senha cadastrados.
+2. Abra o e-mail recebido e clique no link de confirmação;
+3. Entre com o e-mail e a senha cadastrados.
 
 ## Dados de teste
 
@@ -189,9 +222,13 @@ A API fica em `/api/` e só responde a quem está logado.
 
 ## Problemas comuns
 
+Em qualquer problema, comece por `python manage.py diagnostico`.
+
+- **O e-mail de confirmação não chega:** provavelmente o `.env` não tem as variáveis `EMAIL_*`, e o sistema está em modo de teste (o link aparece no terminal do servidor). Siga a seção "Configurar o envio de e-mail" e use `python manage.py testar_email`.
+- **Livros ou alunos não ficam salvos:** confira o resultado do `diagnostico`. Se ele apontar arquivos "da versão antiga", o pacote do projeto não foi aplicado por completo. Depois de atualizar, limpe o cache do navegador com `Ctrl+Shift+R`.
 - **`No module named 'django'`**: o ambiente virtual não está ativo. Rode `source .venv/bin/activate`.
 - **`Access denied for user`**: usuário ou senha do `.env` não batem com os do banco.
-- **`Unknown database`**: o `biblioteca.sql` ainda não foi importado.
+- **`Unknown database`**: o banco `biblioteca_escolar` ainda não foi criado (passo 4).
 - **`Can't connect to server`**: o MariaDB/MySQL não está rodando (no Linux, `sudo systemctl start mariadb`).
 - **Falha ao instalar o `mysqlclient`**: faltam as bibliotecas de sistema listadas nos pré-requisitos.
 

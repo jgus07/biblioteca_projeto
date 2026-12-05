@@ -12,6 +12,28 @@ function mostrarLogin() {
 
 }
 
+async function oferecerReenvio(email, mensagem) {
+
+    if (!confirm(mensagem + "\n\nDeseja receber um novo e-mail de confirmação?")) {
+
+        return;
+
+    }
+
+    try {
+
+        const resposta = await API.reenviarConfirmacao(email);
+
+        alert(resposta.mensagem);
+
+    } catch (erro) {
+
+        alert(erro.message);
+
+    }
+
+}
+
 async function cadastrar() {
 
     const nome = document.getElementById("nome").value.trim();
@@ -37,15 +59,37 @@ async function cadastrar() {
 
     try {
 
-        await API.cadastro(nome, email, senha);
+        const resposta = await API.cadastro(nome, email, senha);
 
-        alert("Cadastro realizado com sucesso!");
+        if (resposta.enviado) {
+
+            alert(
+                resposta.mensagem +
+                "\nAbra o e-mail e clique no link para ativar sua conta. " +
+                "Se não encontrar, olhe também a caixa de spam."
+            );
+
+        } else {
+
+            alert(resposta.mensagem);
+
+        }
+
+        document.getElementById("emailLogin").value = email;
 
         mostrarLogin();
 
     } catch (erro) {
 
-        alert(erro.message);
+        if (erro.codigo === "email_nao_confirmado") {
+
+            await oferecerReenvio(email, erro.message);
+
+        } else {
+
+            alert(erro.message);
+
+        }
 
     }
 
@@ -72,7 +116,15 @@ async function entrar() {
 
     } catch (erro) {
 
-        alert(erro.message);
+        if (erro.codigo === "email_nao_confirmado") {
+
+            await oferecerReenvio(email, erro.message);
+
+        } else {
+
+            alert(erro.message);
+
+        }
 
     }
 
@@ -99,5 +151,23 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
     });
+
+    const confirmado = new URLSearchParams(location.search).get("confirmado");
+
+    if (confirmado === "1") {
+
+        alert("E-mail confirmado! Agora você já pode entrar.");
+
+    } else if (confirmado === "0") {
+
+        alert("Link de confirmação inválido ou expirado. Tente entrar para receber um novo link.");
+
+    }
+
+    if (confirmado !== null) {
+
+        history.replaceState(null, "", location.pathname);
+
+    }
 
 });
